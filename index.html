@@ -32,6 +32,9 @@ button{font-size:18px;border-radius:12px;border:0;padding:13px 18px;min-height:5
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .chip{background:#f1e7d3;color:var(--ink);min-height:48px;padding:10px 16px}
 .chip.on{background:var(--accent);color:#fff}
+.selchips{gap:10px;margin:4px 0 10px}
+.selchips .chip{background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:999px;min-height:54px;padding:12px 18px;font-size:18px}
+.selchips .chip.on{background:#f7b731;color:#2b2118;border-color:#d99a16}
 nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--line);display:flex;z-index:20;padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;color:var(--muted);border-radius:0;min-height:68px;font-size:16px}
 nav button.on{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
@@ -80,13 +83,38 @@ svg{width:100%;height:auto;background:#fdf6e9;border-radius:12px}
 <label>食べた餌の量（g）</label>
 <input type="number" id="fFood" step="0.1" min="0" inputmode="decimal" placeholder="例: 8">
 <label>飲水の様子</label>
-<input type="text" id="fWater" placeholder="例: よく飲んだ / 少なめ / ふつう">
+<input type="hidden" id="fWater">
+<div class="chips selchips" data-target="fWater">
+<button class="chip" data-value="よく飲んだ" type="button">よく飲んだ</button>
+<button class="chip" data-value="ふつう" type="button">ふつう</button>
+<button class="chip" data-value="少なめ" type="button">少なめ</button>
+<button class="chip" data-value="ほとんど飲まない" type="button">ほとんど飲まない</button>
+</div>
 <label>糞の色</label>
-<input type="text" id="fStoolColor" placeholder="例: 緑 / 茶 / 白っぽい">
+<input type="hidden" id="fStoolColor">
+<div class="chips selchips" data-target="fStoolColor">
+<button class="chip" data-value="緑色" type="button">緑色</button>
+<button class="chip" data-value="茶色" type="button">茶色</button>
+<button class="chip" data-value="黄色" type="button">黄色</button>
+<button class="chip" data-value="白色" type="button">白色</button>
+<button class="chip" data-value="黒っぽい" type="button">黒っぽい</button>
+</div>
 <label>糞の形</label>
-<input type="text" id="fStoolShape" placeholder="例: まとまっている / 崩れている">
+<input type="hidden" id="fStoolShape">
+<div class="chips selchips" data-target="fStoolShape">
+<button class="chip" data-value="かたまり" type="button">かたまり</button>
+<button class="chip" data-value="やわらかい" type="button">やわらかい</button>
+<button class="chip" data-value="ゆるい" type="button">ゆるい</button>
+<button class="chip" data-value="水のよう" type="button">水のよう</button>
+</div>
 <label>糞の水分量</label>
-<input type="text" id="fStoolMoisture" placeholder="例: ふつう / 多い / 少ない">
+<input type="hidden" id="fStoolMoisture">
+<div class="chips selchips" data-target="fStoolMoisture">
+<button class="chip" data-value="少なめ" type="button">少なめ</button>
+<button class="chip" data-value="ふつう" type="button">ふつう</button>
+<button class="chip" data-value="多め" type="button">多め</button>
+<button class="chip" data-value="とても多い" type="button">とても多い</button>
+</div>
 <label>糞のメモ</label>
 <textarea id="fStoolMemo" placeholder="気づいたこと"></textarea>
 <label>自由メモ</label>
@@ -304,6 +332,22 @@ if(!store.daily[date].medLogs) store.daily[date].medLogs={};
 if(!store.daily[date].careLogs) store.daily[date].careLogs={};
 return store.daily[date];
 }
+/* ---------- チップ選択（飲水・糞） ---------- */
+function syncSelChips(){
+document.querySelectorAll(".selchips").forEach(function(group){
+const input=$(group.getAttribute("data-target")); if(!input) return;
+const val=input.value||"";
+// 選択肢にない保存値（旧フリーテキスト）は追加チップとして残す
+group.querySelectorAll(".chip[data-extra='1']").forEach(function(c){ c.remove();});
+let found=false;
+group.querySelectorAll(".chip").forEach(function(c){ if(c.getAttribute("data-value")===val) found=true;});
+if(val && !found){
+const extra=document.createElement("button"); extra.type="button"; extra.className="chip"; extra.setAttribute("data-value",val); extra.setAttribute("data-extra","1"); extra.textContent=val;
+group.appendChild(extra);
+}
+group.querySelectorAll(".chip").forEach(function(c){ c.classList.toggle("on", !!val && c.getAttribute("data-value")===val);});
+});
+}
 function medName(id){ const m=store.medications.find(function(x){return x.id===id;}); return m?m.name:id;}
 function careName(id){ const c=store.careItems.find(function(x){return x.id===id;}); return c?c.name:id;}
 
@@ -349,6 +393,7 @@ cc.appendChild(b);
 // フォーム
 $("fWeight").value=day.weight||""; $("fFood").value=day.food||""; $("fWater").value=day.water||"";
 $("fStoolColor").value=day.stoolColor||""; $("fStoolShape").value=day.stoolShape||""; $("fStoolMoisture").value=day.stoolMoisture||"";
+syncSelChips();
 $("fStoolMemo").value=day.stoolMemo||""; $("fMemo").value=day.memo||"";
 // 体重警告（前回記録との比較）
 const we = weightEntries().filter(function(e){return e.date < selectedDate;});
@@ -523,6 +568,16 @@ document.querySelectorAll("nav button").forEach(function(b){ b.classList.toggle(
 if(tab==="trend") renderTrend(); if(tab==="history") renderHistory();
 }
 document.querySelectorAll("nav button").forEach(function(b){ b.addEventListener("click",function(){ switchTab(b.getAttribute("data-tab"));});});
+document.querySelectorAll(".selchips").forEach(function(group){
+group.addEventListener("click",function(e){
+const chip=e.target.closest(".chip"); if(!chip) return;
+const input=$(group.getAttribute("data-target")); if(!input) return;
+const v=chip.getAttribute("data-value");
+// 選択中のチップを再タップで解除、それ以外は選択
+input.value=(input.value===v)? "": v;
+syncSelChips();
+});
+});
 $("dayDate").addEventListener("change",function(){ selectedDate=$("dayDate").value||todayStr(); renderToday();});
 $("saveDayBtn").addEventListener("click",function(){
 const day=getDay(selectedDate);

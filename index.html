@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>オカメインコ体調管理（家族共有版）</title>
+<style>
+:root{--bg:#fff8ec;--card:#ffffff;--ink:#2b2118;--muted:#7a6a58;--accent:#e67e22;--accent2:#2e9e6b;--danger:#d43d2a;--line:#eadfc9;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);font-size:18px;line-height:1.5;padding-bottom:96px}
+header{position:sticky;top:0;z-index:20;background:var(--accent);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+header h1{font-size:22px;margin:0}
+header button{background:#fff;color:var(--accent);border:0;border-radius:999px;padding:10px 16px;font-size:17px;font-weight:700;min-height:48px}
+#demoBanner{display:none;background:#fff3cd;border-bottom:2px solid #e6c34a;padding:12px 16px;font-size:16px}
+#demoBanner b{color:#8a6d00}
+main{max-width:760px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.card h2{font-size:21px;margin:0 0 12px}
+.card h3{font-size:19px;margin:16px 0 8px}
+label{display:block;font-weight:700;margin:12px 0 6px}
+input,select,textarea{width:100%;font-size:18px;padding:13px;border:2px solid var(--line);border-radius:12px;background:#fff;min-height:52px}
+textarea{min-height:84px}
+button{font-size:18px;border-radius:12px;border:0;padding:13px 18px;min-height:52px;font-weight:700;cursor:pointer}
+.btn{background:var(--accent);color:#fff;width:100%}
+.btn-sub{background:#f1e7d3;color:var(--ink)}
+.btn-danger{background:#fdeceb;color:var(--danger)}
+.btn-ok{background:var(--accent2);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.check{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:#fdf6e9;border:2px solid var(--line);margin-bottom:10px;padding:16px}
+.check.done{background:#e6f6ee;border-color:var(--accent2)}
+.check.time{font-size:15px;color:var(--muted);font-weight:400}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chip{background:#f1e7d3;color:var(--ink);min-height:48px;padding:10px 16px}
+.chip.on{background:var(--accent);color:#fff}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--line);display:flex;z-index:20;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--muted);border-radius:0;min-height:68px;font-size:16px}
+nav button.on{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
+.tab{display:none}.tab.on{display:block}
+.muted{color:var(--muted);font-size:16px}
+.warn{background:#fdeceb;color:var(--danger);border-radius:12px;padding:12px 14px;font-weight:700;margin:10px 0}
+.big{font-size:40px;font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+pre{white-space:pre-wrap;background:#fdf6e9;border-radius:12px;padding:14px;font-size:16px}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.item.row button{flex:0 0 auto}
+dialog{border:0;border-radius:16px;width:min(92vw,560px);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+svg{width:100%;height:auto;background:#fdf6e9;border-radius:12px}
+</style>
+</head>
+<body>
+<header>
+<h1 id="appTitle">オカメインコの記録</h1>
+<button id="settingsBtn" type="button">設定</button>
+</header>
+<div id="demoBanner"><b>デモモード（未接続）:</b> 今はこの端末の中だけに保存しています。家族で共有するには、READMEの手順で Firebase を接続してください。</div>
+<main>
+<!-- 今日 -->
+<section id="tab-today" class="tab on">
+<div class="card">
+<label for="dayDate">日付</label>
+<input type="date" id="dayDate">
+</div>
+<div class="card">
+<h2>お薬チェック</h2>
+<div id="medCheckList"></div>
+<p class="muted" id="medCheckEmpty">お薬が未登録です。「お薬・ケア」タブで登録してください。</p>
+</div>
+<div class="card">
+<h2>ケアチェック</h2>
+<div id="careCheckList"></div>
+<p class="muted" id="careCheckEmpty">ケア項目が未登録です。「お薬・ケア」タブで登録してください。</p>
+</div>
+<div class="card">
+<h2>1日のまとめ</h2>
+<div id="weightWarn"></div>
+<label>体重（g・小数第1位まで）</label>
+<input type="number" id="fWeight" step="0.1" min="0" inputmode="decimal" placeholder="例: 92.5">
+<label>食べた餌の量（g）</label>
+<input type="number" id="fFood" step="0.1" min="0" inputmode="decimal" placeholder="例: 8">
+<label>飲水の様子</label>
+<input type="text" id="fWater" placeholder="例: よく飲んだ / 少なめ / ふつう">
+<label>糞の色</label>
+<input type="text" id="fStoolColor" placeholder="例: 緑 / 茶 / 白っぽい">
+<label>糞の形</label>
+<input type="text" id="fStoolShape" placeholder="例: まとまっている / 崩れている">
+<label>糞の水分量</label>
+<input type="text" id="fStoolMoisture" placeholder="例: ふつう / 多い / 少ない">
+<label>糞のメモ</label>
+<textarea id="fStoolMemo" placeholder="気づいたこと"></textarea>
+<label>自由メモ</label>
+<textarea id="fMemo" placeholder="その日の様子"></textarea>
+<div style="height:12px"></div>
+<button class="btn" id="saveDayBtn" type="button">保存する</button>
+<p class="muted" id="saveMsg"></p>
+<button class="btn-danger" id="deleteDayBtn" type="button">この日の記録を削除</button>
+</div>
+<div class="card">
+<h2>通院の記録を追加</h2>
+<label>受診日</label><input type="date" id="vDate">
+<label>病院名</label><input type="text" id="vHospital">
+<label>診察内容</label><textarea id="vNotes"></textarea>
+<label>次回予定日</label><input type="date" id="vNext">
+<div style="height:12px"></div>
+<button class="btn" id="addVetBtn" type="button">通院記録を追加</button>
+<h3>通院履歴</h3>
+<div id="vetList"></div>
+</div>
+</section>
+
+<!-- 履歴 -->
+<section id="tab-history" class="tab">
+<div class="card">
+<h2>履歴</h2>
+<div class="chips" id="histChips">
+<button class="chip" data-days="7" type="button">7日</button>
+<button class="chip on" data-days="30" type="button">30日</button>
+<button class="chip" data-days="90" type="button">90日</button>
+<button class="chip" data-days="0" type="button">すべて</button>
+</div>
+<div class="row">
+<div><label>開始日</label><input type="date" id="histFrom"></div>
+<div><label>終了日</label><input type="date" id="histTo"></div>
+</div>
+<button class="btn-sub" id="histCustomBtn" type="button" style="width:100%;margin-top:10px">期間指定で絞り込む</button>
+</div>
+<div id="histList"></div>
+</section>
+
+<!-- 推移 -->
+<section id="tab-trend" class="tab">
+<div class="card">
+<h2>体重の推移</h2>
+<div id="trendWarn"></div>
+<p class="muted">最新体重</p>
+<div class="big" id="latestWeight">—</div>
+<p id="weightDiffs" class="muted"></p>
+<div id="weightGraph"></div>
+</div>
+<div class="card">
+<h2>直近2週間の日別まとめ</h2>
+<div style="overflow-x:auto"><table id="trendTable"></table></div>
+</div>
+</section>
+
+<!-- お薬・ケア -->
+<section id="tab-meds" class="tab">
+<div class="card">
+<h2 id="medFormTitle">お薬を登録</h2>
+<input type="hidden" id="mId">
+<label>名前</label><input type="text" id="mName">
+<label>用量</label><input type="text" id="mDose" placeholder="例: 0.1ml / 1滴">
+<label>タイミング</label><input type="text" id="mTiming" placeholder="例: 朝 / 朝・夜">
+<div style="height:12px"></div>
+<button class="btn" id="saveMedBtn" type="button">保存する</button>
+<button class="btn-sub" id="cancelMedBtn" type="button" style="width:100%;margin-top:8px">入力をクリア</button>
+<h3>登録済みのお薬</h3>
+<div id="medList"></div>
+</div>
+<div class="card">
+<h2 id="careFormTitle">ケア項目を登録</h2>
+<input type="hidden" id="cId">
+<label>名前</label><input type="text" id="cName" placeholder="例: 保温 / ネブライザー">
+<div style="height:12px"></div>
+<button class="btn" id="saveCareBtn" type="button">保存する</button>
+<button class="btn-sub" id="cancelCareBtn" type="button" style="width:100%;margin-top:8px">入力をクリア</button>
+<h3>登録済みのケア</h3>
+<div id="careList"></div>
+</div>
+</section>
+
+<!-- レポート -->
+<section id="tab-report" class="tab">
+<div class="card">
+<h2>通院用レポート</h2>
+<label>期間</label>
+<select id="repPeriod">
+<option value="sinceVet">前回の通院から</option>
+<option value="30" selected>30日間</option>
+<option value="90">90日間</option>
+<option value="custom">期間を指定</option>
+</select>
+<div class="row">
+<div><label>開始日</label><input type="date" id="repFrom"></div>
+<div><label>終了日</label><input type="date" id="repTo"></div>
+</div>
+<label>先生への伝言・相談したいこと</label>
+<textarea id="repMemo" placeholder="先生に伝えたいこと"></textarea>
+<div style="height:12px"></div>
+<button class="btn" id="makeReportBtn" type="button">レポートを作る</button>
+<div style="height:10px"></div>
+<div class="row">
+<button class="btn-ok" id="copyReportBtn" type="button">テキストでコピー</button>
+<button class="btn-sub" id="dlReportBtn" type="button">ファイルで保存</button>
+</div>
+<p class="muted" id="repMsg"></p>
+</div>
+<div class="card"><h2>レポート内容</h2><pre id="reportOut">まだレポートを作っていません。</pre></div>
+</section>
+</main>
+
+<dialog id="settingsDlg">
+<h2 style="margin-top:0">設定</h2>
+<label>鳥の名前</label>
+<input type="text" id="birdNameInput" placeholder="例: そら">
+<div style="height:14px"></div>
+<button class="btn" id="saveSettingsBtn" type="button">保存する</button>
+<button class="btn-sub" id="closeSettingsBtn" type="button" style="width:100%;margin-top:8px">閉じる</button>
+</dialog>
+
+<nav>
+<button data-tab="today" class="on" type="button">今日</button>
+<button data-tab="history" type="button">履歴</button>
+<button data-tab="trend" type="button">推移</button>
+<button data-tab="meds" type="button">お薬・ケア</button>
+<button data-tab="report" type="button">レポート</button>
+</nav>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+/* ============================================================
+★ Firebase 設定（ここに自分の設定を貼る） ★
+READMEの手順で Firebase プロジェクトを作り、表示された
+firebaseConfig の中身を、下の null の代わりに貼ってください。
+例:
+const firebaseConfig = {
+apiKey: "...", authDomain: "...", projectId: "...",
+storageBucket: "...", messagingSenderId: "...", appId: "..."
+};
+null のままだと「デモモード」になり、この端末だけに保存します。
+============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyCGI80GCz1LZdLvIqcMlgtEXIWjTnjOS-0",
+  authDomain: "cockatiel-health.firebaseapp.com",
+  projectId: "cockatiel-health",
+  storageBucket: "cockatiel-health.firebasestorage.app",
+  messagingSenderId: "534784235334",
+  appId: "1:534784235334:web:c61fa6aaecc7fa2b95b747"
+};
+
+/* ---------- データ層 ---------- */
+const LS_KEY = "cockatiel_demo_v1";
+function emptyStore(){
+return { settings:{birdName:""}, medications:[], careItems:[], daily:{}, vetVisits:[], reportMemo:""};
+}
+let store = emptyStore();
+let useFirestore = false;
+let db = null, docRef = null, saveTimer = null;
+
+function persist(){
+if(useFirestore && docRef){
+clearTimeout(saveTimer);
+saveTimer = setTimeout(function(){
+docRef.set(JSON.parse(JSON.stringify(store))).catch(function(e){ console.error(e);});
+}, 400);
+} else {
+try{ localStorage.setItem(LS_KEY, JSON.stringify(store));}catch(e){ console.error(e);}
+}
+}
+function loadData(onReady){
+if(firebaseConfig && typeof firebase!== "undefined"){
+try{
+firebase.initializeApp(firebaseConfig);
+db = firebase.firestore();
+docRef = db.collection("cockatiel").doc("shared");
+useFirestore = true;
+docRef.onSnapshot(function(snap){
+store = snap.exists? Object.assign(emptyStore(), snap.data()): emptyStore();
+onReady();
+}, function(e){ console.error(e); fallbackLocal(onReady);});
+return;
+}catch(e){ console.error(e);}
+}
+fallbackLocal(onReady);
+}
+function fallbackLocal(onReady){
+useFirestore = false;
+document.getElementById("demoBanner").style.display = "block";
+try{
+const raw = localStorage.getItem(LS_KEY);
+if(raw) store = Object.assign(emptyStore(), JSON.parse(raw));
+}catch(e){ console.error(e);}
+onReady();
+}
+
+/* ---------- ユーティリティ ---------- */
+function $(id){ return document.getElementById(id);}
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7);}
+function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function nowTime(){ const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+function addDays(dateStr, n){ const d=new Date(dateStr+"T00:00:00"); d.setDate(d.getDate()+n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function sortedDays(){ return Object.keys(store.daily).sort();}
+function weightEntries(){
+return sortedDays().filter(function(d){ const w=store.daily[d].weight; return w!=="" && w!=null &&!isNaN(parseFloat(w));})
+.map(function(d){ return {date:d, weight:parseFloat(store.daily[d].weight)};});
+}
+function getDay(date){
+if(!store.daily[date]) store.daily[date] = {food:"",water:"",stoolColor:"",stoolShape:"",stoolMoisture:"",stoolMemo:"",weight:"",memo:"",medLogs:{},careLogs:{}};
+if(!store.daily[date].medLogs) store.daily[date].medLogs={};
+if(!store.daily[date].careLogs) store.daily[date].careLogs={};
+return store.daily[date];
+}
+function medName(id){ const m=store.medications.find(function(x){return x.id===id;}); return m?m.name:id;}
+function careName(id){ const c=store.careItems.find(function(x){return x.id===id;}); return c?c.name:id;}
+
+/* ---------- 描画 ---------- */
+let selectedDate = todayStr();
+let histDays = 30, histCustom = null;
+
+function renderAll(){
+const name = store.settings.birdName || "";
+$("appTitle").textContent = name? name + "の記録": "オカメインコの記録";
+document.title = name? name + "の体調管理": "オカメインコ体調管理（家族共有版）";
+renderToday(); renderHistory(); renderTrend(); renderMeds(); renderVets();
+}
+function renderToday(){
+$("dayDate").value = selectedDate;
+const day = getDay(selectedDate);
+// お薬チェック
+const mc = $("medCheckList"); mc.innerHTML="";
+$("medCheckEmpty").style.display = store.medications.length? "none":"block";
+store.medications.forEach(function(m){
+const t = day.medLogs[m.id];
+const b=document.createElement("button"); b.type="button"; b.className="check"+(t?" done":"");
+b.innerHTML="<span>"+esc(m.name)+(m.dose?"（"+esc(m.dose)+"）":"")+(m.timing?" ・ "+esc(m.timing):"")+"</span><span class='time'>"+(t?esc(t)+" 済":"未")+"</span>";
+b.addEventListener("click",function(){
+if(day.medLogs[m.id]) delete day.medLogs[m.id]; else day.medLogs[m.id]=nowTime();
+persist(); renderToday(); renderHistory();
+});
+mc.appendChild(b);
+});
+// ケアチェック
+const cc = $("careCheckList"); cc.innerHTML="";
+$("careCheckEmpty").style.display = store.careItems.length? "none":"block";
+store.careItems.forEach(function(c){
+const t = day.careLogs[c.id];
+const b=document.createElement("button"); b.type="button"; b.className="check"+(t?" done":"");
+b.innerHTML="<span>"+esc(c.name)+"</span><span class='time'>"+(t?esc(t)+" 済":"未")+"</span>";
+b.addEventListener("click",function(){
+if(day.careLogs[c.id]) delete day.careLogs[c.id]; else day.careLogs[c.id]=nowTime();
+persist(); renderToday(); renderHistory();
+});
+cc.appendChild(b);
+});
+// フォーム
+$("fWeight").value=day.weight||""; $("fFood").value=day.food||""; $("fWater").value=day.water||"";
+$("fStoolColor").value=day.stoolColor||""; $("fStoolShape").value=day.stoolShape||""; $("fStoolMoisture").value=day.stoolMoisture||"";
+$("fStoolMemo").value=day.stoolMemo||""; $("fMemo").value=day.memo||"";
+// 体重警告（前回記録との比較）
+const we = weightEntries().filter(function(e){return e.date < selectedDate;});
+let warn="";
+if(day.weight!=="" && we.length){
+const prev=we[we.length-1];
+const diff=parseFloat(day.weight)-prev.weight;
+if(diff<=-2) warn="<div class='warn'>注意: 前回（"+esc(prev.date)+" "+prev.weight+"g）より "+Math.abs(diff).toFixed(1)+"g 減っています。</div>";
+}
+$("weightWarn").innerHTML=warn;
+}
+function renderVets(){
+const el=$("vetList"); el.innerHTML="";
+const list=store.vetVisits.slice().sort(function(a,b){return b.date<a.date?-1:1;});
+if(!list.length){ el.innerHTML="<p class='muted'>通院記録はまだありません。</p>"; return;}
+list.forEach(function(v){
+const d=document.createElement("div"); d.className="item";
+d.innerHTML="<b>"+esc(v.date)+"</b> "+esc(v.hospital)+"<br>"+esc(v.notes)+(v.nextDate?"<br><span class='muted'>次回: "+esc(v.nextDate)+"</span>":"");
+const row=document.createElement("div"); row.className="row"; row.style.marginTop="8px";
+const del=document.createElement("button"); del.type="button"; del.className="btn-danger"; del.textContent="削除";
+del.addEventListener("click",function(){ if(confirm("この通院記録を削除しますか？")){ store.vetVisits=store.vetVisits.filter(function(x){return x.id!==v.id;}); persist(); renderAll();}});
+const edit=document.createElement("button"); edit.type="button"; edit.className="btn-sub"; edit.textContent="編集";
+edit.addEventListener("click",function(){ $("vDate").value=v.date; $("vHospital").value=v.hospital; $("vNotes").value=v.notes; $("vNext").value=v.nextDate||""; store.vetVisits=store.vetVisits.filter(function(x){return x.id!==v.id;}); persist(); renderVets(); window.scrollTo(0,document.body.scrollHeight);});
+row.appendChild(edit); row.appendChild(del); d.appendChild(row); el.appendChild(d);
+});
+}
+function dayHasData(day){
+return ["food","water","stoolColor","stoolShape","stoolMoisture","stoolMemo","weight","memo"].some(function(k){return day[k];}) || Object.keys(day.medLogs||{}).length>0 || Object.keys(day.careLogs||{}).length>0;
+}
+function filteredDays(){
+let days=sortedDays().filter(function(d){return dayHasData(store.daily[d]);});
+if(histCustom){ days=days.filter(function(d){return d>=histCustom.from && d<=histCustom.to;});}
+else if(histDays>0){ const from=addDays(todayStr(),-(histDays-1)); days=days.filter(function(d){return d>=from;});}
+return days.sort().reverse();
+}
+function renderHistory(){
+const el=$("histList"); el.innerHTML="";
+const days=filteredDays();
+if(!days.length){ el.innerHTML="<div class='card'><p class='muted'>この期間の記録はありません。</p></div>"; return;}
+days.forEach(function(date){
+const day=store.daily[date];
+const meds=Object.keys(day.medLogs||{}).map(function(id){return medName(id)+" "+day.medLogs[id];}).join(" / ");
+const cares=Object.keys(day.careLogs||{}).map(function(id){return careName(id)+" "+day.careLogs[id];}).join(" / ");
+const c=document.createElement("div"); c.className="card";
+c.innerHTML="<h2>"+esc(date)+"</h2>"
++(day.weight?"<p>体重: <b>"+esc(day.weight)+"g</b></p>":"")
++(day.food?"<p>餌: "+esc(day.food)+"g</p>":"")
++(day.water?"<p>飲水: "+esc(day.water)+"</p>":"")
++((day.stoolColor||day.stoolShape||day.stoolMoisture||day.stoolMemo)?"<p>糞: "+esc([day.stoolColor,day.stoolShape,day.stoolMoisture].filter(Boolean).join(" / "))+(day.stoolMemo?"（"+esc(day.stoolMemo)+"）":"")+"</p>":"")
++(meds?"<p>お薬: "+esc(meds)+"</p>":"")+(cares?"<p>ケア: "+esc(cares)+"</p>":"")
++(day.memo?"<p>メモ: "+esc(day.memo)+"</p>":"");
+const b=document.createElement("button"); b.type="button"; b.className="btn-sub"; b.textContent="この日を編集"; b.style.width="100%";
+b.addEventListener("click",function(){ selectedDate=date; switchTab("today"); renderToday(); window.scrollTo(0,0);});
+c.appendChild(b); el.appendChild(c);
+});
+}
+function graphSVG(entries){
+if(entries.length<2) return "<p class='muted'>体重の記録が2日以上たまるとグラフが表示されます。</p>";
+const W=680,H=240,pad=36;
+const min=Math.min.apply(null,entries.map(function(e){return e.weight;}))-2;
+const max=Math.max.apply(null,entries.map(function(e){return e.weight;}))+2;
+const x=function(i){return pad + (W-2*pad)*(entries.length===1?0.5:i/(entries.length-1));};
+const y=function(w){return H-pad - (H-2*pad)*(w-min)/(max-min);};
+let pts=entries.map(function(e,i){return x(i).toFixed(1)+","+y(e.weight).toFixed(1);}).join(" ");
+let dots=entries.map(function(e,i){return "<circle cx='"+x(i)+"' cy='"+y(e.weight)+"' r='5' fill='#e67e22'/><text x='"+x(i)+"' y='"+(y(e.weight)-10)+"' font-size='13' text-anchor='middle'>"+e.weight+"</text>";}).join("");
+return "<svg viewBox='0 0 "+W+" "+H+"' role='img' aria-label='体重グラフ'><polyline fill='none' stroke='#e67e22' stroke-width='3' points='"+pts+"'/>"+dots+"<text x='"+pad+"' y='20' font-size='13' fill='#7a6a58'>最高 "+max.toFixed(1)+"g / 最低 "+min.toFixed(1)+"g 付近</text></svg>";
+}
+function renderTrend(){
+const we=weightEntries();
+if(!we.length){ $("latestWeight").textContent="—"; $("weightDiffs").textContent="体重が未記録です。"; $("weightGraph").innerHTML=""; $("trendWarn").innerHTML=""; $("trendTable").innerHTML=""; return;}
+const latest=we[we.length-1];
+$("latestWeight").textContent=latest.weight.toFixed(1)+"g（"+latest.date+"）";
+let txt="", warn="";
+if(we.length>=2){
+const prev=we[we.length-2]; const d=latest.weight-prev.weight;
+txt+="前回（"+prev.date+"）比: "+(d>0?"+":"")+d.toFixed(1)+"g　";
+if(d<=-2) warn="<div class='warn'>注意: 前回より "+Math.abs(d).toFixed(1)+"g 減っています。体調悪化を隠すことがあるので、様子に注意してください。</div>";
+}
+const target=addDays(latest.date,-7);
+const near=we.filter(function(e){return e.date<=target;});
+if(near.length){ const base=near[near.length-1]; const d2=latest.weight-base.weight; txt+="1週間前（"+base.date+"）比: "+(d2>0?"+":"")+d2.toFixed(1)+"g";}
+$("weightDiffs").textContent=txt; $("trendWarn").innerHTML=warn;
+$("weightGraph").innerHTML=graphSVG(we.slice(-30));
+// 直近14日表
+let html="<tr><th>日付</th><th>体重</th><th>餌</th><th>飲水</th><th>糞</th><th>メモ</th></tr>";
+for(let i=13;i>=0;i--){
+const date=addDays(todayStr(),-i); const day=store.daily[date];
+html+="<tr><td>"+date.slice(5)+"</td><td>"+(day&&day.weight?esc(day.weight)+"g":"—")+"</td><td>"+(day&&day.food?esc(day.food)+"g":"—")+"</td><td>"+(day?esc(day.water||"—"):"—")+"</td><td>"+(day?esc([day.stoolColor,day.stoolShape,day.stoolMoisture].filter(Boolean).join("/")||"—"):"—")+"</td><td>"+(day?esc(day.memo||""):"")+"</td></tr>";
+}
+$("trendTable").innerHTML=html;
+}
+function renderMeds(){
+const ml=$("medList"); ml.innerHTML="";
+if(!store.medications.length) ml.innerHTML="<p class='muted'>未登録です。</p>";
+store.medications.forEach(function(m){
+const d=document.createElement("div"); d.className="item";
+d.innerHTML="<b>"+esc(m.name)+"</b>"+(m.dose?" ・ "+esc(m.dose):"")+(m.timing?" ・ "+esc(m.timing):"");
+const row=document.createElement("div"); row.className="row"; row.style.marginTop="8px";
+const e=document.createElement("button"); e.type="button"; e.className="btn-sub"; e.textContent="編集";
+e.addEventListener("click",function(){ $("mId").value=m.id; $("mName").value=m.name; $("mDose").value=m.dose||""; $("mTiming").value=m.timing||""; $("medFormTitle").textContent="お薬を編集"; window.scrollTo(0,0);});
+const del=document.createElement("button"); del.type="button"; del.className="btn-danger"; del.textContent="削除";
+del.addEventListener("click",function(){ if(confirm("「"+m.name+"」を削除しますか？")){ store.medications=store.medications.filter(function(x){return x.id!==m.id;}); persist(); renderAll();}});
+row.appendChild(e); row.appendChild(del); d.appendChild(row); ml.appendChild(d);
+});
+const cl=$("careList"); cl.innerHTML="";
+if(!store.careItems.length) cl.innerHTML="<p class='muted'>未登録です。</p>";
+store.careItems.forEach(function(c){
+const d=document.createElement("div"); d.className="item";
+d.innerHTML="<b>"+esc(c.name)+"</b>";
+const row=document.createElement("div"); row.className="row"; row.style.marginTop="8px";
+const e=document.createElement("button"); e.type="button"; e.className="btn-sub"; e.textContent="編集";
+e.addEventListener("click",function(){ $("cId").value=c.id; $("cName").value=c.name; $("careFormTitle").textContent="ケア項目を編集";});
+const del=document.createElement("button"); del.type="button"; del.className="btn-danger"; del.textContent="削除";
+del.addEventListener("click",function(){ if(confirm("「"+c.name+"」を削除しますか？")){ store.careItems=store.careItems.filter(function(x){return x.id!==c.id;}); persist(); renderAll();}});
+row.appendChild(e); row.appendChild(del); d.appendChild(row); cl.appendChild(d);
+});
+}
+
+/* ---------- レポート ---------- */
+function reportRange(){
+const mode=$("repPeriod").value; const to=todayStr(); let from;
+if(mode==="custom"){ from=$("repFrom").value||to; return {from:from, to:$("repTo").value||to};}
+if(mode==="sinceVet"){
+const vs=store.vetVisits.slice().sort(function(a,b){return a.date<b.date?-1:1;});
+from=vs.length? vs[vs.length-1].date: addDays(to,-29);
+return {from:from, to:to};
+}
+return {from:addDays(to,-(parseInt(mode,10)-1)), to:to};
+}
+function buildReport(){
+const r=reportRange();
+const days=sortedDays().filter(function(d){return d>=r.from && d<=r.to && dayHasData(store.daily[d]);});
+const we=weightEntries().filter(function(e){return e.date>=r.from && e.date<=r.to;});
+const name=store.settings.birdName||"オカメインコ";
+let lines=[];
+lines.push("");
+lines.push("期間: "+r.from+" 〜 "+r.to+"（記録 "+days.length+" 日）");
+if(we.length){
+const first=we[0], last=we[we.length-1];
+const diff=last.weight-first.weight;
+lines.push("体重: 最新 "+last.weight.toFixed(1)+"g（"+last.date+"） / 期間初 "+first.weight.toFixed(1)+"g → 変化 "+(diff>0?"+":"")+diff.toFixed(1)+"g");
+lines.push("体重推移: "+we.map(function(e){return e.date+" "+e.weight.toFixed(1)+"g";}).join(" / "));
+if(we.length>=2 && diff<=-2) lines.push("※注意: 期間内に体重が "+Math.abs(diff).toFixed(1)+"g 減っています。");
+} else { lines.push("体重: この期間の記録なし");}
+lines.push("");
+lines.push("■ 現在のお薬・ケア");
+if(store.medications.length) store.medications.forEach(function(m){ lines.push("- お薬: "+m.name+(m.dose?" "+m.dose:"")+(m.timing?"（"+m.timing+"）":""));});
+if(store.careItems.length) store.careItems.forEach(function(c){ lines.push("- ケア: "+c.name);});
+if(!store.medications.length &&!store.careItems.length) lines.push("- 登録なし");
+lines.push("");
+lines.push("■ 期間内の通院");
+const vs=store.vetVisits.filter(function(v){return v.date>=r.from && v.date<=r.to;}).sort(function(a,b){return a.date<b.date?-1:1;});
+if(vs.length) vs.forEach(function(v){ lines.push("- "+v.date+" "+v.hospital+": "+v.notes+(v.nextDate?"（次回 "+v.nextDate+"）":""));});
+else lines.push("- なし");
+lines.push("");
+lines.push("■ 日ごとの記録");
+days.slice().reverse().forEach(function(date){
+const day=store.daily[date];
+const meds=Object.keys(day.medLogs||{}).map(function(id){return medName(id)+" "+day.medLogs[id];}).join(", ");
+const cares=Object.keys(day.careLogs||{}).map(function(id){return careName(id)+" "+day.careLogs[id];}).join(", ");
+lines.push("- "+date+" 体重:"+(day.weight?day.weight+"g":"—")+" 餌:"+(day.food?day.food+"g":"—")+" 飲水:"+(day.water||"—")+" 糞:"+([day.stoolColor,day.stoolShape,day.stoolMoisture].filter(Boolean).join("/")||"—")+(day.stoolMemo?"（"+day.stoolMemo+"）":"")+(meds?" お薬:"+meds:"")+(cares?" ケア:"+cares:"")+(day.memo?" メモ:"+day.memo:""));
+});
+const memo=$("repMemo").value.trim();
+if(memo){ lines.push(""); lines.push("■ 先生への伝言・相談したいこと"); lines.push(memo);}
+return lines.join("\n");
+}
+
+/* ---------- イベント ---------- */
+function switchTab(tab){
+document.querySelectorAll(".tab").forEach(function(s){ s.classList.toggle("on", s.id==="tab-"+tab);});
+document.querySelectorAll("nav button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab")===tab);});
+if(tab==="trend") renderTrend(); if(tab==="history") renderHistory();
+}
+document.querySelectorAll("nav button").forEach(function(b){ b.addEventListener("click",function(){ switchTab(b.getAttribute("data-tab"));});});
+$("dayDate").addEventListener("change",function(){ selectedDate=$("dayDate").value||todayStr(); renderToday();});
+$("saveDayBtn").addEventListener("click",function(){
+const day=getDay(selectedDate);
+day.weight=$("fWeight").value; day.food=$("fFood").value; day.water=$("fWater").value.trim();
+day.stoolColor=$("fStoolColor").value.trim(); day.stoolShape=$("fStoolShape").value.trim(); day.stoolMoisture=$("fStoolMoisture").value.trim();
+day.stoolMemo=$("fStoolMemo").value.trim(); day.memo=$("fMemo").value.trim();
+persist(); $("saveMsg").textContent="保存しました（"+nowTime()+"）"; renderAll();
+});
+$("deleteDayBtn").addEventListener("click",function(){
+if(confirm(selectedDate+" の記録を削除しますか？")){ delete store.daily[selectedDate]; persist(); $("saveMsg").textContent="削除しました。"; renderAll();}
+});
+$("addVetBtn").addEventListener("click",function(){
+const date=$("vDate").value||todayStr(); const hospital=$("vHospital").value.trim();
+if(!hospital){ alert("病院名を入れてください"); return;}
+store.vetVisits.push({id:uid(), date:date, hospital:hospital, notes:$("vNotes").value.trim(), nextDate:$("vNext").value||""});
+persist(); $("vHospital").value=""; $("vNotes").value=""; $("vNext").value=""; renderAll();
+});
+document.querySelectorAll("#histChips.chip").forEach(function(ch){
+ch.addEventListener("click",function(){
+document.querySelectorAll("#histChips.chip").forEach(function(x){x.classList.remove("on");}); ch.classList.add("on");
+histDays=parseInt(ch.getAttribute("data-days"),10); histCustom=null; renderHistory();
+});
+});
+$("histCustomBtn").addEventListener("click",function(){
+if(!$("histFrom").value||!$("histTo").value){ alert("開始日と終了日を選んでください"); return;}
+histCustom={from:$("histFrom").value, to:$("histTo").value}; renderHistory();
+});
+$("saveMedBtn").addEventListener("click",function(){
+const name=$("mName").value.trim(); if(!name){ alert("お薬の名前を入れてください"); return;}
+const id=$("mId").value;
+if(id){ const m=store.medications.find(function(x){return x.id===id;}); if(m){ m.name=name; m.dose=$("mDose").value.trim(); m.timing=$("mTiming").value.trim();}}
+else store.medications.push({id:uid(), name:name, dose:$("mDose").value.trim(), timing:$("mTiming").value.trim()});
+$("mId").value=""; $("mName").value=""; $("mDose").value=""; $("mTiming").value=""; $("medFormTitle").textContent="お薬を登録";
+persist(); renderAll();
+});
+$("cancelMedBtn").addEventListener("click",function(){ $("mId").value=""; $("mName").value=""; $("mDose").value=""; $("mTiming").value=""; $("medFormTitle").textContent="お薬を登録";});
+$("saveCareBtn").addEventListener("click",function(){
+const name=$("cName").value.trim(); if(!name){ alert("ケアの名前を入れてください"); return;}
+const id=$("cId").value;
+if(id){ const c=store.careItems.find(function(x){return x.id===id;}); if(c) c.name=name;}
+else store.careItems.push({id:uid(), name:name});
+$("cId").value=""; $("cName").value=""; $("careFormTitle").textContent="ケア項目を登録";
+persist(); renderAll();
+});
+$("cancelCareBtn").addEventListener("click",function(){ $("cId").value=""; $("cName").value=""; $("careFormTitle").textContent="ケア項目を登録";});
+$("makeReportBtn").addEventListener("click",function(){
+store.reportMemo=$("repMemo").value; persist();
+$("reportOut").textContent=buildReport(); $("repMsg").textContent="レポートを作りました。";
+});
+$("copyReportBtn").addEventListener("click",function(){
+const text=$("reportOut").textContent;
+if(navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(function(){ $("repMsg").textContent="コピーしました。LINEやメールに貼れます。";}, function(){ $("repMsg").textContent="コピーできませんでした。長押しで選択してください。";});
+} else { $("repMsg").textContent="この端末では自動コピーに対応していません。";}
+});
+$("dlReportBtn").addEventListener("click",function(){
+const blob=new Blob([$("reportOut").textContent],{type:"text/plain;charset=utf-8"});
+const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="cockatiel-report-"+todayStr()+".txt"; a.click();
+setTimeout(function(){ URL.revokeObjectURL(a.href);}, 2000);
+});
+$("settingsBtn").addEventListener("click",function(){ $("birdNameInput").value=store.settings.birdName||""; $("settingsDlg").showModal();});
+$("closeSettingsBtn").addEventListener("click",function(){ $("settingsDlg").close();});
+$("saveSettingsBtn").addEventListener("click",function(){ store.settings.birdName=$("birdNameInput").value.trim(); persist(); $("settingsDlg").close(); renderAll();});
+
+/* ---------- 起動 ---------- */
+$("dayDate").value=selectedDate; $("vDate").value=todayStr(); $("repTo").value=todayStr();
+if(!firebaseConfig){ document.getElementById("demoBanner").style.display="block";}
+loadData(function(){
+if(store.reportMemo) $("repMemo").value=store.reportMemo;
+renderAll();
+});
+</script>
+</body>
+</html>

@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>オカメインコ体調管理（家族共有版）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Ccircle cx='60' cy='68' r='36' fill='%23c3c9d1'/%3E%3Cpath d='M48 22C42 9 32 5 24 8' stroke='%23f2c230' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3Cpath d='M60 18C58 6 51 2 43 4' stroke='%23f2c230' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='60' cy='44' r='25' fill='%23ffd94d'/%3E%3Ccircle cx='69' cy='42' r='4.5' fill='%232b2118'/%3E%3Ccircle cx='75' cy='54' r='8' fill='%23ff8c42'/%3E%3Cpath d='M83 42c8 2 10 7 0 12 3-4 3-8 0-12z' fill='%239aa0a8'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#e67e22">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="トマトの記録">
 <style>
 :root{--bg:#fff8ec;--card:#ffffff;--ink:#2b2118;--muted:#7a6a58;--accent:#e67e22;--accent2:#2e9e6b;--danger:#d43d2a;--line:#eadfc9;--radius:16px}
 *{box-sizing:border-box}
@@ -62,11 +70,42 @@ svg{width:100%;height:auto;background:#fdf6e9;border-radius:12px}
 #photoInput{display:none}
 #photoOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:60;align-items:center;justify-content:center}
 #photoOverlay img{max-width:95vw;max-height:95vh;border-radius:8px}
+/* --- トマトのイラスト＆テーマの温かみ --- */
+body{background-image:radial-gradient(#f5e7c8 1.2px,transparent 1.4px);background-size:24px 24px}
+header{background:linear-gradient(120deg,#f0a13e,#e67e22)}
+.head-main{display:flex;align-items:center;gap:10px;min-width:0}
+svg.bird{background:none;border-radius:0;flex:0 0 auto}
+svg.bird-head{width:52px;height:52px;background:#fff8ec;border-radius:50%;padding:3px}
+svg.bird-sm{width:30px;height:30px;vertical-align:-8px;margin-right:6px}
+svg.bird-lg{width:110px;height:110px}
+.empty-state{text-align:center;padding:10px 0 4px}
+.empty-state .muted{margin:8px 0 0}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="tomato-bird" viewBox="0 0 120 120">
+<path d="M48 18 C40 6 30 2 22 6" stroke="#f2c230" stroke-width="6" fill="none" stroke-linecap="round"/>
+<path d="M58 15 C55 3 48 0 41 2" stroke="#f2c230" stroke-width="6" fill="none" stroke-linecap="round"/>
+<path d="M66 17 C68 7 64 2 57 2" stroke="#f2c230" stroke-width="6" fill="none" stroke-linecap="round"/>
+<path d="M97 22 C95 17 87 17 87 22 C87 27 92 29 97 34 C102 29 107 27 107 22 C107 17 99 17 97 22 Z" fill="#ff9d76"/>
+<path d="M50 76 L70 76 L67 110 L53 110 Z" fill="#9aa3ad" stroke="#6f655b" stroke-width="3" stroke-linejoin="round"/>
+<ellipse cx="60" cy="66" rx="28" ry="30" fill="#c3c9d1" stroke="#6f655b" stroke-width="3"/>
+<ellipse cx="61" cy="74" rx="17" ry="19" fill="#e3e8ee"/>
+<path d="M40 54 C31 68 34 85 47 93 C41 77 41 65 40 54 Z" fill="#8f98a3" stroke="#6f655b" stroke-width="2.5" stroke-linejoin="round"/>
+<ellipse cx="44" cy="70" rx="4.5" ry="9" fill="#f4f7fa" transform="rotate(-8 44 70)"/>
+<circle cx="60" cy="36" r="20" fill="#ffd94d" stroke="#6f655b" stroke-width="3"/>
+<circle cx="74" cy="44" r="6.5" fill="#ff8c42"/>
+<path d="M78 33 C87 35 89 40 79 46 C83 41 83 37 78 33 Z" fill="#a8adb5" stroke="#6f655b" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="68" cy="34" r="3.6" fill="#2b2118"/>
+<circle cx="69.4" cy="32.4" r="1.2" fill="#ffffff"/>
+<path d="M52 94 L52 105 M68 94 L68 105" stroke="#e8912d" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M10 108 H110" stroke="#b07a45" stroke-width="5" stroke-linecap="round"/>
+<path d="M98 108 C100 100 106 96 112 97 C111 104 106 108 98 108 Z" fill="#7bc47f"/>
+</symbol>
+</defs></svg>
 <header>
-<h1 id="appTitle">オカメインコの記録</h1>
+<div class="head-main"><svg class="bird bird-head" aria-hidden="true"><use href="#tomato-bird"></use></svg><h1 id="appTitle">オカメインコの記録</h1></div>
 <button id="settingsBtn" type="button">設定</button>
 </header>
 <div id="demoBanner"><b>デモモード（未接続）:</b> 今はこの端末の中だけに保存しています。家族で共有するには、READMEの手順で Firebase を接続してください。</div>
@@ -223,7 +262,7 @@ svg{width:100%;height:auto;background:#fdf6e9;border-radius:12px}
 <!-- レポート -->
 <section id="tab-report" class="tab">
 <div class="card">
-<h2>通院用レポート</h2>
+<h2><svg class="bird bird-sm" aria-hidden="true"><use href="#tomato-bird"></use></svg>通院用レポート</h2>
 <label>期間</label>
 <select id="repPeriod">
 <option value="sinceVet">前回の通院から</option>
@@ -555,7 +594,7 @@ return days.sort().reverse();
 function renderHistory(){
 const el=$("histList"); el.innerHTML="";
 const days=filteredDays();
-if(!days.length){ el.innerHTML="<div class='card'><p class='muted'>この期間の記録はありません。</p></div>"; return;}
+if(!days.length){ el.innerHTML="<div class='card'><div class='empty-state'><svg class='bird bird-lg' aria-hidden='true'><use href='#tomato-bird'></use></svg><p class='muted'>この期間の記録はありません。</p></div></div>"; return;}
 days.forEach(function(date){
 const day=store.daily[date];
 const meds=Object.keys(day.medLogs||{}).map(function(id){return medName(id)+" "+day.medLogs[id];}).join(" / ");
@@ -584,7 +623,7 @@ c.appendChild(b); el.appendChild(c);
 });
 }
 function graphSVG(entries){
-if(entries.length<2) return "<p class='muted'>体重の記録が2日以上たまるとグラフが表示されます。</p>";
+if(entries.length<2) return "<div class='empty-state'><svg class='bird bird-lg' aria-hidden='true'><use href='#tomato-bird'></use></svg><p class='muted'>体重の記録が2日以上たまるとグラフが表示されます。</p></div>";
 const W=680,H=240,pad=36;
 const min=Math.min.apply(null,entries.map(function(e){return e.weight;}))-2;
 const max=Math.max.apply(null,entries.map(function(e){return e.weight;}))+2;
@@ -596,7 +635,7 @@ return "<svg viewBox='0 0 "+W+" "+H+"' role='img' aria-label='体重グラフ'><
 }
 function renderTrend(){
 const we=weightEntries();
-if(!we.length){ $("latestWeight").textContent="—"; $("weightDiffs").textContent="体重が未記録です。"; $("weightGraph").innerHTML=""; $("trendWarn").innerHTML=""; $("trendTable").innerHTML=""; return;}
+if(!we.length){ $("latestWeight").textContent="—"; $("weightDiffs").textContent="体重が未記録です。"; $("weightGraph").innerHTML="<div class='empty-state'><svg class='bird bird-lg' aria-hidden='true'><use href='#tomato-bird'></use></svg></div>"; $("trendWarn").innerHTML=""; $("trendTable").innerHTML=""; return;}
 const latest=we[we.length-1];
 $("latestWeight").textContent=latest.weight.toFixed(1)+"g（"+latest.date+"）";
 let txt="", warn="";
@@ -620,7 +659,7 @@ $("trendTable").innerHTML=html;
 }
 function renderMeds(){
 const ml=$("medList"); ml.innerHTML="";
-if(!store.medications.length) ml.innerHTML="<p class='muted'>未登録です。</p>";
+if(!store.medications.length) ml.innerHTML="<div class='empty-state'><svg class='bird bird-lg' aria-hidden='true'><use href='#tomato-bird'></use></svg><p class='muted'>未登録です。</p></div>";
 store.medications.forEach(function(m){
 const d=document.createElement("div"); d.className="item";
 d.innerHTML="<b>"+esc(m.name)+"</b>"+(m.dose?" ・ "+esc(m.dose):"")+(m.timing?" ・ "+esc(m.timing):"");
@@ -632,7 +671,7 @@ del.addEventListener("click",function(){ if(confirm("「"+m.name+"」を削除�
 row.appendChild(e); row.appendChild(del); d.appendChild(row); ml.appendChild(d);
 });
 const cl=$("careList"); cl.innerHTML="";
-if(!store.careItems.length) cl.innerHTML="<p class='muted'>未登録です。</p>";
+if(!store.careItems.length) cl.innerHTML="<div class='empty-state'><svg class='bird bird-lg' aria-hidden='true'><use href='#tomato-bird'></use></svg><p class='muted'>未登録です。</p></div>";
 store.careItems.forEach(function(c){
 const d=document.createElement("div"); d.className="item";
 d.innerHTML="<b>"+esc(c.name)+"</b>";
@@ -821,6 +860,14 @@ loadData(function(){
 if(store.reportMemo) $("repMemo").value=store.reportMemo;
 renderAll();
 });
+</script>
+<script>
+/* PWA: Service Worker 登録 (アプリ本体のオフライン表示用。Firebase通信には関与しない) */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
 </script>
 </body>
 </html>

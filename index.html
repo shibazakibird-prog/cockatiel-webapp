@@ -50,6 +50,18 @@ pre{white-space:pre-wrap;background:#fdf6e9;border-radius:12px;padding:14px;font
 dialog{border:0;border-radius:16px;width:min(92vw,560px);padding:20px}
 dialog::backdrop{background:rgba(0,0,0,.4)}
 svg{width:100%;height:auto;background:#fdf6e9;border-radius:12px}
+.photos{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.photoitem{width:calc(50% - 5px);max-width:200px}
+.photoitem img{width:100%;height:130px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block;cursor:pointer}
+.photoitem select{margin-top:6px;min-height:44px;padding:8px}
+.photoitem .del{width:100%;margin-top:6px;padding:8px;min-height:44px}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.thumbwrap{width:92px}
+.thumbwrap img{width:92px;height:92px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block;cursor:pointer}
+.thumbwrap .cap{font-size:13px;color:var(--muted);text-align:center;margin-top:2px}
+#photoInput{display:none}
+#photoOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:60;align-items:center;justify-content:center}
+#photoOverlay img{max-width:95vw;max-height:95vh;border-radius:8px}
 </style>
 </head>
 <body>
@@ -78,18 +90,23 @@ svg{width:100%;height:auto;background:#fdf6e9;border-radius:12px}
 <div class="card">
 <h2>1日のまとめ</h2>
 <div id="weightWarn"></div>
-<label>体重（g・小数第1位まで）</label>
-<input type="number" id="fWeight" step="0.1" min="0" inputmode="decimal" placeholder="例: 92.5">
-<label>食べた餌の量（g）</label>
-<input type="number" id="fFood" step="0.1" min="0" inputmode="decimal" placeholder="例: 8">
-<label>飲水の様子</label>
-<input type="hidden" id="fWater">
-<div class="chips selchips" data-target="fWater">
-<button class="chip" data-value="よく飲んだ" type="button">よく飲んだ</button>
-<button class="chip" data-value="ふつう" type="button">ふつう</button>
-<button class="chip" data-value="少なめ" type="button">少なめ</button>
-<button class="chip" data-value="ほとんど飲まない" type="button">ほとんど飲まない</button>
+<label>体重（g）</label>
+<select id="fWeight"></select>
+<label>食べた餌</label>
+<div class="chips selchips">
+<button class="chip" id="foodPelletBtn" type="button">ペレット 3g</button>
+<button class="chip" id="foodSeedBtn" type="button">シード 3g</button>
 </div>
+<p class="muted" id="foodTotal">合計 0g</p>
+<p class="muted" id="foodOldNote" style="display:none"></p>
+<label>飲水</label>
+<div class="chips selchips">
+<button class="chip" id="water50Btn" type="button">飲水 50g</button>
+<button class="chip" id="nektonBtn" type="button">ネクトン 小さじ2杯</button>
+</div>
+<p class="muted" id="waterOldNote" style="display:none"></p>
+<label>夕方の水の重さ（g）</label>
+<input type="number" id="fWaterEvening" step="0.1" min="0" inputmode="decimal" placeholder="例: 45">
 <label>糞の色</label>
 <input type="hidden" id="fStoolColor">
 <div class="chips selchips" data-target="fStoolColor">
@@ -119,6 +136,11 @@ svg{width:100%;height:auto;background:#fdf6e9;border-radius:12px}
 <textarea id="fStoolMemo" placeholder="気づいたこと"></textarea>
 <label>自由メモ</label>
 <textarea id="fMemo" placeholder="その日の様子"></textarea>
+<label>写真</label>
+<button class="btn-sub" id="addPhotoBtn" type="button" style="width:100%">写真を追加</button>
+<input type="file" id="photoInput" accept="image/*" multiple>
+<p class="muted">写真は自動で圧縮して保存されます（1日4枚まで）。夕方の餌・水の重さ・糞などの様子を残せます。</p>
+<div class="photos" id="photoList"></div>
 <div style="height:12px"></div>
 <button class="btn" id="saveDayBtn" type="button">保存する</button>
 <p class="muted" id="saveMsg"></p>
@@ -224,9 +246,11 @@ svg{width:100%;height:auto;background:#fdf6e9;border-radius:12px}
 </div>
 <p class="muted" id="repMsg"></p>
 </div>
-<div class="card"><h2>レポート内容</h2><pre id="reportOut">まだレポートを作っていません。</pre></div>
+<div class="card"><h2>レポート内容</h2><pre id="reportOut">まだレポートを作っていません。</pre><h3>期間内の写真</h3><div class="thumbs" id="reportPhotos"><p class="muted">レポートを作ると写真が表示されます。</p></div></div>
 </section>
 </main>
+
+<div id="photoOverlay"><img id="photoOverlayImg" alt="写真"></div>
 
 <dialog id="settingsDlg">
 <h2 style="margin-top:0">設定</h2>
@@ -330,6 +354,7 @@ function getDay(date){
 if(!store.daily[date]) store.daily[date] = {food:"",water:"",stoolColor:"",stoolShape:"",stoolMoisture:"",stoolMemo:"",weight:"",memo:"",medLogs:{},careLogs:{}};
 if(!store.daily[date].medLogs) store.daily[date].medLogs={};
 if(!store.daily[date].careLogs) store.daily[date].careLogs={};
+if(!Array.isArray(store.daily[date].photos)) store.daily[date].photos=[];
 return store.daily[date];
 }
 /* ---------- チップ選択（飲水・糞） ---------- */
@@ -346,6 +371,87 @@ const extra=document.createElement("button"); extra.type="button"; extra.classNa
 group.appendChild(extra);
 }
 group.querySelectorAll(".chip").forEach(function(c){ c.classList.toggle("on", !!val && c.getAttribute("data-value")===val);});
+});
+}
+/* ---------- 体重プルダウン ---------- */
+function buildWeightOptions(){
+const sel=$("fWeight");
+sel.innerHTML="<option value=''>未入力</option>";
+for(let i=800;i<=1100;i++){
+const v=(i/10).toFixed(1);
+const o=document.createElement("option"); o.value=v; o.textContent=v+"g"; sel.appendChild(o);
+}
+}
+function setWeightValue(v){
+const sel=$("fWeight");
+sel.querySelectorAll("option[data-extra='1']").forEach(function(o){ o.remove();});
+if(v!=="" && v!=null){
+let found=false;
+sel.querySelectorAll("option").forEach(function(o){ if(o.value===String(v)) found=true;});
+if(!found){
+const o=document.createElement("option"); o.value=String(v); o.textContent=String(v)+"g（記録値）"; o.setAttribute("data-extra","1"); sel.appendChild(o);
+}
+}
+sel.value=v||"";
+}
+/* ---------- 餌・飲水トグルボタン ---------- */
+/* 規約: foodPellet/foodSeed（真偽値）が記録されている日はボタンが正。
+   合計 day.food は「両方なし=空文字 / 片方=3 / 両方=6」の文字列で同期する。
+   真偽値のない旧記録は day.food の合計だけを注記表示し、ボタンには反映しない。
+   water50/nekton も同様で、day.water は選んだラベルの連結文字列で同期する。 */
+let foodDirty=false, waterDirty=false;
+function setToggle(id,on){ $(id).classList.toggle("on",!!on);}
+function toggleOn(id){ return $(id).classList.contains("on");}
+function updateFoodTotal(){
+const total=(toggleOn("foodPelletBtn")?3:0)+(toggleOn("foodSeedBtn")?3:0);
+$("foodTotal").textContent="合計 "+total+"g";
+if(foodDirty) $("foodOldNote").style.display="none";
+}
+function waterSummary(){
+const parts=[];
+if(toggleOn("water50Btn")) parts.push("飲水50g");
+if(toggleOn("nektonBtn")) parts.push("ネクトン小さじ2杯");
+return parts.join(" / ");
+}
+/* ---------- 写真 ---------- */
+let formPhotos=[];
+const PHOTO_CAPS=["夕方の餌","水の重さ","糞","その他"];
+function showPhoto(src){ $("photoOverlayImg").src=src; $("photoOverlay").style.display="flex";}
+function renderPhotos(){
+const el=$("photoList"); el.innerHTML="";
+formPhotos.forEach(function(p,i){
+const wrap=document.createElement("div"); wrap.className="photoitem";
+const img=document.createElement("img"); img.src=p.data; img.alt=p.caption||"写真";
+img.addEventListener("click",function(){ showPhoto(p.data);});
+const sel=document.createElement("select");
+PHOTO_CAPS.forEach(function(cap){ const o=document.createElement("option"); o.value=cap; o.textContent=cap; sel.appendChild(o);});
+sel.value=PHOTO_CAPS.indexOf(p.caption)>=0? p.caption: "その他";
+sel.addEventListener("change",function(){ formPhotos[i].caption=sel.value;});
+const del=document.createElement("button"); del.type="button"; del.className="btn-danger del"; del.textContent="この写真を削除";
+del.addEventListener("click",function(){ formPhotos.splice(i,1); renderPhotos();});
+wrap.appendChild(img); wrap.appendChild(sel); wrap.appendChild(del); el.appendChild(wrap);
+});
+}
+function addPhotoFiles(files){
+const room=4-formPhotos.length;
+if(room<=0){ alert("写真は1日4枚までです。"); return;}
+const list=Array.prototype.slice.call(files,0,room);
+if(files.length>room) alert("写真は1日4枚までなので、"+room+"枚だけ追加します。");
+list.forEach(function(file){
+const reader=new FileReader();
+reader.onload=function(){
+const img=new Image();
+img.onload=function(){
+const max=800, scale=Math.min(1, max/Math.max(img.width,img.height));
+const canvas=document.createElement("canvas");
+canvas.width=Math.round(img.width*scale); canvas.height=Math.round(img.height*scale);
+canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+formPhotos.push({data:canvas.toDataURL("image/jpeg",0.7), caption:"その他"});
+renderPhotos();
+};
+img.src=reader.result;
+};
+reader.readAsDataURL(file);
 });
 }
 function medName(id){ const m=store.medications.find(function(x){return x.id===id;}); return m?m.name:id;}
@@ -391,10 +497,27 @@ persist(); renderToday(); renderHistory();
 cc.appendChild(b);
 });
 // フォーム
-$("fWeight").value=day.weight||""; $("fFood").value=day.food||""; $("fWater").value=day.water||"";
+setWeightValue(day.weight||"");
+// 餌トグル: 真偽値がある日はボタンが正。ない旧記録は合計だけ注記表示
+const hasFoodFlags=(typeof day.foodPellet==="boolean"||typeof day.foodSeed==="boolean");
+setToggle("foodPelletBtn", !!day.foodPellet); setToggle("foodSeedBtn", !!day.foodSeed);
+foodDirty=hasFoodFlags;
+if(hasFoodFlags){ updateFoodTotal(); $("foodOldNote").style.display="none";}
+else if(day.food){ $("foodTotal").textContent="合計 "+day.food+"g"; $("foodOldNote").textContent="旧記録: 合計 "+day.food+"g（ペレット／シードの内訳は未記録です。ボタンを押すと新しい記録に切り替わります）"; $("foodOldNote").style.display="block";}
+else { $("foodTotal").textContent="合計 0g"; $("foodOldNote").style.display="none";}
+// 飲水トグル: 同様に真偽値がある日はボタンが正
+const hasWaterFlags=(typeof day.water50==="boolean"||typeof day.nekton==="boolean");
+setToggle("water50Btn", !!day.water50); setToggle("nektonBtn", !!day.nekton);
+waterDirty=hasWaterFlags;
+if(!hasWaterFlags && day.water){ $("waterOldNote").textContent="旧記録: "+day.water+"（ボタンを押すと新しい記録に切り替わります）"; $("waterOldNote").style.display="block";}
+else { $("waterOldNote").style.display="none";}
+$("fWaterEvening").value=day.waterEvening||"";
 $("fStoolColor").value=day.stoolColor||""; $("fStoolShape").value=day.stoolShape||""; $("fStoolMoisture").value=day.stoolMoisture||"";
 syncSelChips();
 $("fStoolMemo").value=day.stoolMemo||""; $("fMemo").value=day.memo||"";
+// 写真（保存ボタンでまとめて保存する作業コピー）
+formPhotos=(day.photos||[]).map(function(p){ return {data:p.data, caption:p.caption||"その他"};});
+renderPhotos();
 // 体重警告（前回記録との比較）
 const we = weightEntries().filter(function(e){return e.date < selectedDate;});
 let warn="";
@@ -421,7 +544,7 @@ row.appendChild(edit); row.appendChild(del); d.appendChild(row); el.appendChild(
 });
 }
 function dayHasData(day){
-return ["food","water","stoolColor","stoolShape","stoolMoisture","stoolMemo","weight","memo"].some(function(k){return day[k];}) || Object.keys(day.medLogs||{}).length>0 || Object.keys(day.careLogs||{}).length>0;
+return ["food","water","waterEvening","stoolColor","stoolShape","stoolMoisture","stoolMemo","weight","memo"].some(function(k){return day[k];}) || Object.keys(day.medLogs||{}).length>0 || Object.keys(day.careLogs||{}).length>0 || (day.photos&&day.photos.length>0);
 }
 function filteredDays(){
 let days=sortedDays().filter(function(d){return dayHasData(store.daily[d]);});
@@ -442,10 +565,20 @@ c.innerHTML="<h2>"+esc(date)+"</h2>"
 +(day.weight?"<p>体重: <b>"+esc(day.weight)+"g</b></p>":"")
 +(day.food?"<p>餌: "+esc(day.food)+"g</p>":"")
 +(day.water?"<p>飲水: "+esc(day.water)+"</p>":"")
++(day.waterEvening?"<p>夕方の水: "+esc(day.waterEvening)+"g</p>":"")
 +((day.stoolColor||day.stoolShape||day.stoolMoisture||day.stoolMemo)?"<p>糞: "+esc([day.stoolColor,day.stoolShape,day.stoolMoisture].filter(Boolean).join(" / "))+(day.stoolMemo?"（"+esc(day.stoolMemo)+"）":"")+"</p>":"")
 +(meds?"<p>お薬: "+esc(meds)+"</p>":"")+(cares?"<p>ケア: "+esc(cares)+"</p>":"")
 +(day.memo?"<p>メモ: "+esc(day.memo)+"</p>":"");
-const b=document.createElement("button"); b.type="button"; b.className="btn-sub"; b.textContent="この日を編集"; b.style.width="100%";
+if(day.photos && day.photos.length){
+const th=document.createElement("div"); th.className="thumbs";
+day.photos.forEach(function(p){
+const im=document.createElement("img"); im.src=p.data; im.alt=p.caption||"写真"; im.title=p.caption||"";
+im.addEventListener("click",function(){ showPhoto(p.data);});
+th.appendChild(im);
+});
+c.appendChild(th);
+}
+const b=document.createElement("button"); b.type="button"; b.className="btn-sub"; b.textContent="この日を編集"; b.style.width="100%"; b.style.marginTop="10px";
 b.addEventListener("click",function(){ selectedDate=date; switchTab("today"); renderToday(); window.scrollTo(0,0);});
 c.appendChild(b); el.appendChild(c);
 });
@@ -554,11 +687,29 @@ days.slice().reverse().forEach(function(date){
 const day=store.daily[date];
 const meds=Object.keys(day.medLogs||{}).map(function(id){return medName(id)+" "+day.medLogs[id];}).join(", ");
 const cares=Object.keys(day.careLogs||{}).map(function(id){return careName(id)+" "+day.careLogs[id];}).join(", ");
-lines.push("- "+date+" 体重:"+(day.weight?day.weight+"g":"—")+" 餌:"+(day.food?day.food+"g":"—")+" 飲水:"+(day.water||"—")+" 糞:"+([day.stoolColor,day.stoolShape,day.stoolMoisture].filter(Boolean).join("/")||"—")+(day.stoolMemo?"（"+day.stoolMemo+"）":"")+(meds?" お薬:"+meds:"")+(cares?" ケア:"+cares:"")+(day.memo?" メモ:"+day.memo:""));
+lines.push("- "+date+" 体重:"+(day.weight?day.weight+"g":"—")+" 餌:"+(day.food?day.food+"g":"—")+" 飲水:"+(day.water||"—")+(day.waterEvening?" 夕方の水:"+day.waterEvening+"g":"")+" 糞:"+([day.stoolColor,day.stoolShape,day.stoolMoisture].filter(Boolean).join("/")||"—")+(day.stoolMemo?"（"+day.stoolMemo+"）":"")+(meds?" お薬:"+meds:"")+(cares?" ケア:"+cares:"")+(day.memo?" メモ:"+day.memo:"")+((day.photos&&day.photos.length)?" 写真"+day.photos.length+"枚（"+day.photos.map(function(p){return p.caption||"その他";}).join("、")+"）":""));
 });
 const memo=$("repMemo").value.trim();
 if(memo){ lines.push(""); lines.push("■ 先生への伝言・相談したいこと"); lines.push(memo);}
 return lines.join("\n");
+}
+
+function renderReportPhotos(){
+const r=reportRange();
+const el=$("reportPhotos"); el.innerHTML="";
+let count=0;
+sortedDays().filter(function(d){return d>=r.from && d<=r.to;}).forEach(function(date){
+const day=store.daily[date];
+(day.photos||[]).forEach(function(p){
+count++;
+const w=document.createElement("div"); w.className="thumbwrap";
+const im=document.createElement("img"); im.src=p.data; im.alt=p.caption||"写真";
+im.addEventListener("click",function(){ showPhoto(p.data);});
+const cap=document.createElement("div"); cap.className="cap"; cap.textContent=date.slice(5)+" "+(p.caption||"その他");
+w.appendChild(im); w.appendChild(cap); el.appendChild(w);
+});
+});
+if(!count) el.innerHTML="<p class='muted'>この期間の写真はありません。</p>";
 }
 
 /* ---------- イベント ---------- */
@@ -578,12 +729,32 @@ input.value=(input.value===v)? "": v;
 syncSelChips();
 });
 });
+$("foodPelletBtn").addEventListener("click",function(){ this.classList.toggle("on"); foodDirty=true; updateFoodTotal();});
+$("foodSeedBtn").addEventListener("click",function(){ this.classList.toggle("on"); foodDirty=true; updateFoodTotal();});
+$("water50Btn").addEventListener("click",function(){ this.classList.toggle("on"); waterDirty=true; $("waterOldNote").style.display="none";});
+$("nektonBtn").addEventListener("click",function(){ this.classList.toggle("on"); waterDirty=true; $("waterOldNote").style.display="none";});
+$("addPhotoBtn").addEventListener("click",function(){ $("photoInput").click();});
+$("photoInput").addEventListener("change",function(){ if(this.files && this.files.length) addPhotoFiles(this.files); this.value="";});
+$("photoOverlay").addEventListener("click",function(){ this.style.display="none"; $("photoOverlayImg").src="";});
 $("dayDate").addEventListener("change",function(){ selectedDate=$("dayDate").value||todayStr(); renderToday();});
 $("saveDayBtn").addEventListener("click",function(){
 const day=getDay(selectedDate);
-day.weight=$("fWeight").value; day.food=$("fFood").value; day.water=$("fWater").value.trim();
+day.weight=$("fWeight").value;
+// 餌: ボタンを触った（または真偽値記録のある）日だけボタンから合計を再計算する。旧記録の合計はそのまま残す
+if(foodDirty){
+day.foodPellet=toggleOn("foodPelletBtn"); day.foodSeed=toggleOn("foodSeedBtn");
+const ft=(day.foodPellet?3:0)+(day.foodSeed?3:0);
+day.food=ft>0? String(ft): "";
+}
+// 飲水: 同様に、ボタンが正のときだけ day.water の要約文字列を再計算する
+if(waterDirty){
+day.water50=toggleOn("water50Btn"); day.nekton=toggleOn("nektonBtn");
+day.water=waterSummary();
+}
+day.waterEvening=$("fWaterEvening").value.trim();
 day.stoolColor=$("fStoolColor").value.trim(); day.stoolShape=$("fStoolShape").value.trim(); day.stoolMoisture=$("fStoolMoisture").value.trim();
 day.stoolMemo=$("fStoolMemo").value.trim(); day.memo=$("fMemo").value.trim();
+day.photos=formPhotos.map(function(p){ return {data:p.data, caption:p.caption||"その他"};});
 persist(); $("saveMsg").textContent="保存しました（"+nowTime()+"）"; renderAll();
 });
 $("deleteDayBtn").addEventListener("click",function(){
@@ -625,7 +796,7 @@ persist(); renderAll();
 $("cancelCareBtn").addEventListener("click",function(){ $("cId").value=""; $("cName").value=""; $("careFormTitle").textContent="ケア項目を登録";});
 $("makeReportBtn").addEventListener("click",function(){
 store.reportMemo=$("repMemo").value; persist();
-$("reportOut").textContent=buildReport(); $("repMsg").textContent="レポートを作りました。";
+$("reportOut").textContent=buildReport(); renderReportPhotos(); $("repMsg").textContent="レポートを作りました。";
 });
 $("copyReportBtn").addEventListener("click",function(){
 const text=$("reportOut").textContent;
@@ -643,6 +814,7 @@ $("closeSettingsBtn").addEventListener("click",function(){ $("settingsDlg").clos
 $("saveSettingsBtn").addEventListener("click",function(){ store.settings.birdName=$("birdNameInput").value.trim(); persist(); $("settingsDlg").close(); renderAll();});
 
 /* ---------- 起動 ---------- */
+buildWeightOptions();
 $("dayDate").value=selectedDate; $("vDate").value=todayStr(); $("repTo").value=todayStr();
 if(!firebaseConfig){ document.getElementById("demoBanner").style.display="block";}
 loadData(function(){
